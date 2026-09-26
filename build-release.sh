@@ -4,10 +4,12 @@ source ./script/setup.sh
 
 build_version="0.0.0-SNAPSHOT"
 codesign_identity="aerospace-codesign-certificate"
+allow_dirty=0
 while test $# -gt 0; do
     case $1 in
         --build-version) build_version="$2"; shift 2;;
         --codesign-identity) codesign_identity="$2"; shift 2;;
+        --allow-dirty) allow_dirty=1; shift;;
         *) echo "Unknown option $1" > /dev/stderr; exit 1 ;;
     esac
 done
@@ -20,7 +22,9 @@ done
 ./build-shell-completion.sh
 
 ./generate.sh
-./script/check-uncommitted-files.sh
+if test "$allow_dirty" == 0; then
+    ./script/check-uncommitted-files.sh
+fi
 ./generate.sh --build-version "$build_version" --codesign-identity "$codesign_identity" --generate-git-hash
 
 swift build -c release --arch arm64 --arch x86_64 --product aerospace -Xswiftc -warnings-as-errors # CLI
@@ -46,10 +50,12 @@ cd ./xcode
         -derivedDataPath .xcode-build
 cd -
 
-git checkout .
+if test "$allow_dirty" == 0; then
+    git checkout .
+fi
 
 cp -r "xcode/.xcode-build/Build/Products/$xcode_configuration/AeroSpace.app" .release
-cp -r .build/apple/Products/Release/aerospace .release
+cp -r .build/release/aerospace .release
 
 ################
 ### SIGN CLI ###
