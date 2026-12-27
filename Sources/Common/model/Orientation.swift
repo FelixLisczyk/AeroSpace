@@ -1,4 +1,4 @@
-public enum Orientation: Sendable {
+public enum Orientation: String, Sendable, Codable {
     /// Windows are planced along the **horizontal** line
     /// x-axis
     case h
@@ -9,4 +9,5 @@ public enum Orientation: Sendable {
 
 extension Orientation {
     public var opposite: Orientation { self == .h ? .v : .h }
+    public mutating func flip() { self = opposite }
 }

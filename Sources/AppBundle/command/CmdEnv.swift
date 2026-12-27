@@ -1,8 +1,9 @@
 import Common
 
-struct CmdEnv {
-    var windowId: UInt32? = nil
+struct CmdEnv: Sendable {
+    var windowId: OpaqueWindowId? = nil
     var workspaceName: String? = nil
+    var quitServerRequestRef: QuitServerRequest? = nil
 
     static let defaultEnv: CmdEnv = .init()
 
@@ -13,7 +14,7 @@ struct CmdEnv {
         }
     }
 
-    consuming func withWindowId(_ windowId: UInt32) -> CmdEnv {
+    consuming func withWindowId(_ windowId: OpaqueWindowId) -> CmdEnv {
         self.windowId = windowId
         self.workspaceName = nil
         return self
@@ -35,4 +36,9 @@ struct CmdEnv {
         }
         return result
     }
+}
+
+final class QuitServerRequest: Sendable {
+    @MainActor var isRequested = false
+    init() {}
 }

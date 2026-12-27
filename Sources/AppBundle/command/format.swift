@@ -33,7 +33,7 @@ enum AeroObj {
     case window(WindowWithPrefetchedTitle)
     case workspace(Workspace)
     case app(any AbstractApp)
-    case monitor(Monitor)
+    case monitor(MonitorInfo)
 
     var kind: AeroObjKind {
         switch self {
@@ -47,7 +47,7 @@ enum AeroObj {
 
 extension [AeroObj] {
     @MainActor
-    func format(_ format: [InterToken<InterVar>]) -> Result<[String], [InterVarExpansionError]> {
+    func format(_ format: [InterToken<InterVar>]) -> Res<[String], [InterVarExpansionError]> {
         var cellTable: [[Cell<String>]] = []
         for obj in self {
             var line: [Cell<String>] = []
@@ -74,7 +74,7 @@ extension [AeroObj] {
         let result = cellTable
             .transposed()
             .map { column in
-                let columndWidth = column.map { $0.value.count }.max().orDie()
+                let columndWidth = column.lazy.map { $0.value.count }.max().orDie()
                 return column.map {
                     $0.rightPadding
                         ? $0.value + String(repeating: " ", count: columndWidth - $0.value.count)
@@ -125,6 +125,7 @@ enum Primitive: Encodable {
     }
 
     public static func int(_ int: UInt32) -> Self { .int(Int64(exactly: int).orDie()) }
+    public static func int(_ int: UInt64) -> Self { .int(Int64(exactly: int).orDie()) }
     public static func int(_ int: Int32) -> Self { .int(Int64(exactly: int).orDie()) }
     public static func int(_ int: Int) -> Self { .int(Int64(exactly: int).orDie()) }
 }
@@ -135,18 +136,18 @@ private struct Cell<T> {
 }
 
 extension FormatVar {
-    @MainActor func expandFormatVar(obj: AeroObj) -> Result<Primitive, InterVarExpansionError> {
+    @MainActor func expandFormatVar(obj: AeroObj) -> Res<Primitive, InterVarExpansionError> {
         switch (obj, self) {
             case (.window(let w), .workspace):
                 return w.window.nodeWorkspace.flatMap(AeroObj.workspace).map(expandFormatVar) ?? .success(.string("NULL-WORKSPACE"))
             case (.window(let w), .monitor):
-                return w.window.nodeMonitor.flatMap(AeroObj.monitor).map(expandFormatVar) ?? .success(.string("NULL-MONITOR"))
+                return w.window.nodeMonitorInfo.flatMap(AeroObj.monitor).map(expandFormatVar) ?? .success(.string("NULL-MONITOR"))
             case (.window(let w), .app):
                 return expandFormatVar(obj: .app(w.window.app))
             case (.window(_), .window): break
 
             case (.workspace(let ws), .monitor):
-                return expandFormatVar(obj: AeroObj.monitor(ws.workspaceMonitor))
+                return expandFormatVar(obj: AeroObj.monitor(ws.workspaceMonitorInfo))
             case (.workspace, _): break
 
             case (.app(_), _): break
@@ -156,7 +157,8 @@ extension FormatVar {
         switch (obj, self) {
             case (.window(let w), .window(let f)):
                 return switch f {
-                    case .windowId: .success(.int(w.window.windowId))
+                    case .windowId: .success(.int(w.window.windowId.rawId))
+                    case .windowIdNative: .success(w.window.macAppUnsafe.nativeWindowId(of: w.window.windowId).map(Primitive.int) ?? .string("NULL-WINDOW-ID"))
                     case .windowIsFullscreen: .success(.bool(w.window.isFullscreen))
                     case .windowTitle: .success(.string(w.title.orDie("Title wasn't prefetched")))
                     case .windowLayout, .windowParentContainerLayout: toLayoutResult(w: w.window)
@@ -165,7 +167,7 @@ extension FormatVar {
                 return switch f {
                     case .workspaceName: .success(.string(w.name))
                     case .workspaceVisible: .success(.bool(w.isVisible))
-                    case .workspaceFocused: .success(.bool(focus.workspace == w))
+                    case .workspaceFocused: .success(.bool(globalFocus.workspace == w))
                     case .workspaceRootContainerLayout: .success(.string(toLayoutString(tc: w.rootTilingContainer)))
                 }
             case (.monitor(let m), .monitor(let f)):
@@ -189,7 +191,7 @@ extension FormatVar {
     }
 }
 
-enum InterVarExpansionError: LocalizedError, CustomStringConvertible {
+enum InterVarExpansionError: CustomStringConvertible {
     case unknownInterpolationVariable(String)
     case nullParent(String)
     case notPossible(String)
@@ -205,12 +207,10 @@ enum InterVarExpansionError: LocalizedError, CustomStringConvertible {
             case .rightPaddingCannotBeExpanded(let msg): msg
         }
     }
-
-    public var errorDescription: String? { description }
 }
 
 extension PlainInterVar {
-    @MainActor func expandFormatVar() -> Result<Primitive, InterVarExpansionError> {
+    @MainActor func expandFormatVar() -> Res<Primitive, InterVarExpansionError> {
         switch self {
             case .newline: .success(.string("\n"))
             case .tab: .success(.string("\t"))
@@ -221,7 +221,7 @@ extension PlainInterVar {
 }
 
 extension InterVar {
-    @MainActor func expandFormatVar(obj: AeroObj) -> Result<Primitive, InterVarExpansionError> {
+    @MainActor func expandFormatVar(obj: AeroObj) -> Res<Primitive, InterVarExpansionError> {
         switch self {
             case .formatVar(let it): it.expandFormatVar(obj: obj)
             case .plainInterVar(let it): it.expandFormatVar()
@@ -243,7 +243,7 @@ private func toLayoutString(tc: TilingContainer) -> String {
     }
 }
 
-private func toLayoutResult(w: Window) -> Result<Primitive, InterVarExpansionError> {
+private func toLayoutResult(w: Window) -> Res<Primitive, InterVarExpansionError> {
     guard let parent = w.parent else { return .failure(.nullParent("NULL-PARENT")) }
     return switch getChildParentRelation(child: w, parent: parent) {
         case .tiling(let tc): .success(.string(toLayoutString(tc: tc)))

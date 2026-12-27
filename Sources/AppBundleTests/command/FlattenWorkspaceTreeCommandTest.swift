@@ -1,13 +1,14 @@
 @testable import AppBundle
 import Common
-import XCTest
+import Testing
 
 @MainActor
-final class FlattenWorkspaceTreeCommandTest: XCTestCase {
-    override func setUp() async throws { setUpWorkspacesForTests() }
+@Suite(.serializedGlobally)
+struct FlattenWorkspaceTreeCommandTest {
+    init() { setUpWorkspacesForTests() }
 
-    func testSimple() async {
-        let workspace = Workspace.get(byName: name).apply {
+    @Test func testSimple() async {
+        let workspace = Workspace.getOrCreate(byName: name).apply {
             $0.rootTilingContainer.apply {
                 TestWindow.new(id: 1, parent: $0)
                 TilingContainer.newHTiles(parent: $0, adaptiveWeight: 1).apply {

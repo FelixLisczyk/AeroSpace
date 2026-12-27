@@ -19,7 +19,7 @@ extension Sequence {
         return iter.next()
     }
 
-    public func mapAllOrFailure<T, E>(_ transform: (Self.Element) -> Result<T, E>) -> Result<[T], E> {
+    public func mapAllOrFailure<T, E>(_ transform: (Self.Element) -> Res<T, E>) -> Res<[T], E> {
         var result: [T] = []
         for element in self {
             switch transform(element) {
@@ -47,7 +47,7 @@ extension Sequence {
         return .cmd(result)
     }
 
-    public func mapAllOrFailures<T, E>(_ transform: (Self.Element) -> Result<T, E>) -> Result<[T], [E]> {
+    public func mapAllOrFailures<T, E>(_ transform: (Self.Element) -> Res<T, E>) -> Res<[T], [E]> {
         var result: [T] = []
         var errors: [E] = []
         for element in self {
@@ -75,7 +75,7 @@ extension Sequence {
         self.max(by: { a, b in selector(a) < selector(b) })
     }
 
-    @inlinable public func sortedBy(_ selector: (Self.Element) -> some Comparable) -> [Self.Element] {
+    @inlinable public consuming func sortedBy(_ selector: (Self.Element) -> some Comparable) -> [Self.Element] {
         sorted(by: { a, b in selector(a) < selector(b) })
     }
 
@@ -136,6 +136,23 @@ extension Sequence {
         guard let second = iterator.next() else { return .one(first) }
         guard let _ = iterator.next() else { return .two(first, second) }
         return .many
+    }
+
+    public func toArray() -> [Element] {
+        var result = [Element]()
+        var iterator = makeIterator()
+        while let next = iterator.next() {
+            result.append(next)
+        }
+        return result
+    }
+
+    public func associate<Value>(with valueProducer: (Element) -> Value) -> [Element: Value] {
+        var result = [Element: Value]()
+        for elem in self {
+            result[elem] = valueProducer(elem)
+        }
+        return result
     }
 }
 

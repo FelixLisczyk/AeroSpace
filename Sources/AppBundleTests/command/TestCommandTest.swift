@@ -1,39 +1,40 @@
 @testable import AppBundle
 import Common
-import XCTest
+import Testing
 
 @MainActor
-final class TestCommandTest: XCTestCase {
-    override func setUp() async throws { setUpWorkspacesForTests() }
+@Suite(.serializedGlobally)
+struct TestCommandTest {
+    init() { setUpWorkspacesForTests() }
 
-    func testParse() {
+    @Test func testParse() {
         testParseSingleCommandSucc(
             "test %{app-bundle-id} = foo",
             TestCmdArgs(rawArgs: [])
-                .copy(\.lhs, .initialized(.app(.appBundleId)))
-                .copy(\.infixOperator, .initialized(.equals))
-                .copy(\.rhs, .initialized("foo")),
+                .with(\.lhs, .initialized(.app(.appBundleId)))
+                .with(\.infixOperator, .initialized(.equals))
+                .with(\.rhs, .initialized("foo")),
         )
         testParseSingleCommandSucc(
             "test-not %{app-bundle-id} ~= foo",
             TestNotCmdArgs(rawArgs: [])
-                .copy(\.testArgs.lhs, .initialized(.app(.appBundleId)))
-                .copy(\.testArgs.infixOperator, .initialized(.matchesRegex))
-                .copy(\.testArgs.rhs, .initialized("foo")),
+                .with(\.testArgs.lhs, .initialized(.app(.appBundleId)))
+                .with(\.testArgs.infixOperator, .initialized(.matchesRegex))
+                .with(\.testArgs.rhs, .initialized("foo")),
         )
 
-        testParseCommandFail("test %{foo} = foo", msg: "ERROR: Can\'t parse \'foo\'.\n       Possible values: (window-id|window-is-fullscreen|window-title|window-layout|window-parent-container-layout|workspace|workspace-is-focused|workspace-is-visible|workspace-root-container-layout|app-bundle-id|app-name|app-pid|app-exec-path|app-bundle-path|monitor-id|monitor-appkit-nsscreen-screens-id|monitor-name|monitor-is-main)", exitCode: 2)
+        testParseCommandFail("test %{foo} = foo", msg: "ERROR: Can\'t parse \'foo\'.\n       Possible values: (window-id|window-id-native|window-is-fullscreen|window-title|window-layout|window-parent-container-layout|workspace|workspace-is-focused|workspace-is-visible|workspace-root-container-layout|app-bundle-id|app-name|app-pid|app-exec-path|app-bundle-path|monitor-id|monitor-appkit-nsscreen-screens-id|monitor-name|monitor-is-main)", exitCode: 2)
         testParseCommandFail("test foo = foo", msg: "ERROR: Left hand side must be a single interpolation variable", exitCode: 2)
         testParseCommandFail("test foo%{app-bundle-id} = foo", msg: "ERROR: Left hand side must be a single interpolation variable", exitCode: 2)
         testParseCommandFail("test", msg: "ERROR: Argument \'<lhs>\' is mandatory\nERROR: Argument \'<operator>\' is mandatory\nERROR: Argument \'<rhs>\' is mandatory", exitCode: 2)
         testParseCommandFail("test foo = %{app-bundle-id}", msg: "ERROR: Left hand side must be a single interpolation variable\nERROR: Right hand side doesn\'t allow interpolation variables", exitCode: 2)
         testParseCommandFail("test %{app-bundle-id} = %{app-bundle-id}", msg: "ERROR: Right hand side doesn\'t allow interpolation variables", exitCode: 2)
-        testParseCommandFail("test %{newline} = foo", msg: "ERROR: Can\'t parse \'newline\'.\n       Possible values: (window-id|window-is-fullscreen|window-title|window-layout|window-parent-container-layout|workspace|workspace-is-focused|workspace-is-visible|workspace-root-container-layout|app-bundle-id|app-name|app-pid|app-exec-path|app-bundle-path|monitor-id|monitor-appkit-nsscreen-screens-id|monitor-name|monitor-is-main)", exitCode: 2)
+        testParseCommandFail("test %{newline} = foo", msg: "ERROR: Can\'t parse \'newline\'.\n       Possible values: (window-id|window-id-native|window-is-fullscreen|window-title|window-layout|window-parent-container-layout|workspace|workspace-is-focused|workspace-is-visible|workspace-root-container-layout|app-bundle-id|app-name|app-pid|app-exec-path|app-bundle-path|monitor-id|monitor-appkit-nsscreen-screens-id|monitor-name|monitor-is-main)", exitCode: 2)
         testParseCommandFail("test %{window-id} = %{invalid}", msg: "ERROR: Right hand side doesn\'t allow interpolation variables", exitCode: 2)
     }
 
-    func testExec() async {
-        Workspace.get(byName: name).rootTilingContainer.apply {
+    @Test func testExec() async {
+        Workspace.getOrCreate(byName: name).rootTilingContainer.apply {
             assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)
         }
 
@@ -58,8 +59,8 @@ final class TestCommandTest: XCTestCase {
         )
     }
 
-    func testExecNoWindow() async {
-        assertEquals(Workspace.get(byName: name).focusWorkspace(), true)
+    @Test func testExecNoWindow() async {
+        assertEquals(Workspace.getOrCreate(byName: name).focusWorkspace(), true)
 
         assertEquals(
             await parseCommand("test %{window-id} = 1").cmdOrDie.run(.defaultEnv, .emptyStdin),
@@ -67,10 +68,10 @@ final class TestCommandTest: XCTestCase {
         )
     }
 
-    func testExecWorkspaceContextSuccess() async {
+    @Test func testExecWorkspaceContextSuccess() async {
         // Exercises the workspace-only branch of `_lhs` where no window is focused
         // and the lhs interpolation variable resolves against the workspace target.
-        assertEquals(Workspace.get(byName: name).focusWorkspace(), true)
+        assertEquals(Workspace.getOrCreate(byName: name).focusWorkspace(), true)
 
         assertEquals(
             await parseCommand("test %{workspace-is-focused} = true").cmdOrDie.run(.defaultEnv, .emptyStdin),
@@ -78,8 +79,8 @@ final class TestCommandTest: XCTestCase {
         )
     }
 
-    func testExecBoolEquals() async {
-        Workspace.get(byName: name).rootTilingContainer.apply {
+    @Test func testExecBoolEquals() async {
+        Workspace.getOrCreate(byName: name).rootTilingContainer.apply {
             assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)
         }
 
@@ -94,8 +95,8 @@ final class TestCommandTest: XCTestCase {
         )
     }
 
-    func testExecIntEqualsRhsNotInt() async {
-        Workspace.get(byName: name).rootTilingContainer.apply {
+    @Test func testExecIntEqualsRhsNotInt() async {
+        Workspace.getOrCreate(byName: name).rootTilingContainer.apply {
             assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)
         }
 
@@ -105,8 +106,8 @@ final class TestCommandTest: XCTestCase {
         )
     }
 
-    func testExecIntMatchesRegexIncompatible() async {
-        Workspace.get(byName: name).rootTilingContainer.apply {
+    @Test func testExecIntMatchesRegexIncompatible() async {
+        Workspace.getOrCreate(byName: name).rootTilingContainer.apply {
             assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)
         }
 
@@ -116,8 +117,8 @@ final class TestCommandTest: XCTestCase {
         )
     }
 
-    func testExecStringEquals() async {
-        Workspace.get(byName: name).rootTilingContainer.apply {
+    @Test func testExecStringEquals() async {
+        Workspace.getOrCreate(byName: name).rootTilingContainer.apply {
             assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)
         }
 
@@ -132,8 +133,8 @@ final class TestCommandTest: XCTestCase {
         )
     }
 
-    func testExecStringMatchesRegex() async {
-        Workspace.get(byName: name).rootTilingContainer.apply {
+    @Test func testExecStringMatchesRegex() async {
+        Workspace.getOrCreate(byName: name).rootTilingContainer.apply {
             assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)
         }
 
@@ -148,8 +149,8 @@ final class TestCommandTest: XCTestCase {
         )
     }
 
-    func testExecStringMatchesRegexInvalidPattern() async {
-        Workspace.get(byName: name).rootTilingContainer.apply {
+    @Test func testExecStringMatchesRegexInvalidPattern() async {
+        Workspace.getOrCreate(byName: name).rootTilingContainer.apply {
             assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)
         }
 
@@ -159,8 +160,8 @@ final class TestCommandTest: XCTestCase {
         assertTrue(result.stderr.first?.contains("Can\'t parse \'[\' regex") ?? false)
     }
 
-    func testExecTargetResolutionFailure() async {
-        assertEquals(Workspace.get(byName: name).focusWorkspace(), true)
+    @Test func testExecTargetResolutionFailure() async {
+        assertEquals(Workspace.getOrCreate(byName: name).focusWorkspace(), true)
         let env = CmdEnv.defaultEnv.withWindowId(9999)
 
         assertEquals(
@@ -169,8 +170,8 @@ final class TestCommandTest: XCTestCase {
         )
     }
 
-    func testNotExec() async {
-        Workspace.get(byName: name).rootTilingContainer.apply {
+    @Test func testNotExec() async {
+        Workspace.getOrCreate(byName: name).rootTilingContainer.apply {
             assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)
         }
 

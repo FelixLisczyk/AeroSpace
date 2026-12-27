@@ -5,10 +5,10 @@ public struct TriggerBindingCmdArgs: CmdArgs {
         kind: .triggerBinding,
         help: trigger_binding_help_generated,
         flags: [
-            "--mode": singleValueSubArgParser(\._mode, "<mode-id>", Result.success),
+            "--mode": singleValueSubArgParser(\._mode, "<mode-id>", Res.success),
         ],
         posArgs: [
-            dashDashArg(mandatory: false),
+            doubleDashArg(mandatory: false),
             newMandatoryPosArgParser(\.binding, consumeStrCliArg, placeholder: "<binding>"),
         ],
     )
