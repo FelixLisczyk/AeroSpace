@@ -66,7 +66,7 @@ set +m
 ### VALIDATE ###
 ################
 
-./script/validate-release-binaries.sh
+./script/check-release-binaries.sh
 
 ############
 ### PACK ###
